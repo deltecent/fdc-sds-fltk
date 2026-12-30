@@ -1,6 +1,7 @@
 // FDC+ Serial Drive Server - serves Altair disk images to an FDC+ Enhanced
 // Floppy Disk Controller over a serial port or a TCP connection.
 
+#include "disk_manager.h"
 #include "engine.h"
 #include "transport.h"
 
@@ -20,6 +21,7 @@
 
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
 #include <string>
 #include <vector>
 
@@ -146,6 +148,7 @@ private:
     void connect(bool reportErrors);
     void loadDisk(int drive);
     void unloadDisk(int drive);
+    int mountedDrive(const std::filesystem::path& path) const;
     void refresh();
     void close();
 
@@ -154,11 +157,13 @@ private:
     static void onLoad(Fl_Widget* w, void* app);
     static void onUnload(Fl_Widget* w, void* app);
     static void onAbout(Fl_Widget*, void*);
+    static void onDiskManager(Fl_Widget*, void* app) { static_cast<App*>(app)->manager_.show(); }
     static void onClose(Fl_Widget*, void* app) { static_cast<App*>(app)->close(); }
     static void onTimer(void* app);
 
     Engine engine_;
     Fl_Preferences prefs_;
+    DiskManager manager_;
 
     Fl_Double_Window* window_ = nullptr;
     Fl_Choice* mode_ = nullptr;
@@ -177,7 +182,11 @@ private:
     int winX_ = -1, winY_ = -1;
 };
 
-App::App() : prefs_(Fl_Preferences::USER_L, "deltecent.com", "fdcsds") {}
+App::App()
+    : prefs_(Fl_Preferences::USER_L, "deltecent.com", "fdcsds"),
+      manager_(prefs_, [this](const std::filesystem::path& path) { return mountedDrive(path); })
+{
+}
 
 int App::run(int argc, char** argv)
 {
@@ -208,8 +217,12 @@ void App::buildWindow()
     window_->callback(onClose, this);
 
     static const std::string title = std::string("FDC+ Serial Drive Server v") + FDCSDS_VERSION;
-    whiteLabel(10, 6, 300, 20, title.c_str(), 14)->labelfont(FL_HELVETICA_BOLD);
-    auto* about = new Fl_Button(WIN_W - 170, 5, 64, 22, "About");
+    whiteLabel(10, 6, 250, 20, title.c_str(), 14)->labelfont(FL_HELVETICA_BOLD);
+    auto* manager = new Fl_Button(WIN_W - 250, 5, 100, 22, "Disk Manager");
+    manager->labelsize(12);
+    manager->callback(onDiskManager, this);
+    auto* about = new Fl_Button(WIN_W - 146, 5, 50, 22, "About");
+    about->labelsize(12);
     about->callback(onAbout, this);
 
     whiteLabel(WIN_W - 90, 6, 60, 20, "Receive");
@@ -325,6 +338,7 @@ void App::savePreferences()
     prefs_.set("LastDir", lastDir_.c_str());
     prefs_.set("WindowX", window_->x());
     prefs_.set("WindowY", window_->y());
+    manager_.savePreferences();
     prefs_.flush();
 }
 
@@ -438,6 +452,12 @@ void App::loadDisk(int drive)
         return;
 
     std::string path = chooser.filename();
+    std::filesystem::path file = std::filesystem::u8path(path);
+    if (manager_.isEditing(file)) {
+        fl_alert("This image is open in the Disk Manager.\n"
+                 "Close it there before loading it.");
+        return;
+    }
     std::FILE* f = fl_fopen(path.c_str(), "r+b");
     if (!f) {
         fl_alert("Cannot open %s for read/write.", path.c_str());
@@ -456,6 +476,12 @@ void App::loadDisk(int drive)
     p.file->tooltip(p.path.c_str());
     p.load->deactivate();
     p.unload->activate();
+    manager_.mountsChanged();
+
+    if (manager_.takeChanged(file))
+        fl_message("Files on this disk were changed in the Disk Manager.\n\n"
+                   "If CP/M is already running, press Ctrl-C at the A> prompt before\n"
+                   "using the disk. Otherwise CP/M may damage it.");
 }
 
 void App::unloadDisk(int drive)
@@ -468,6 +494,16 @@ void App::unloadDisk(int drive)
     p.file->tooltip(nullptr);
     p.load->activate();
     p.unload->deactivate();
+    manager_.mountsChanged();
+}
+
+// The drive an image is mounted in, or -1.
+int App::mountedDrive(const std::filesystem::path& path) const
+{
+    for (int i = 0; i < UI_DRIVES; ++i)
+        if (!drives_[i].path.empty() && sameFile(std::filesystem::u8path(drives_[i].path), path))
+            return i;
+    return -1;
 }
 
 // Copy the engine's state onto the widgets, touching only what changed.
@@ -519,6 +555,7 @@ void App::close()
     engine_.stop();
     for (int i = 0; i < NUM_DRIVES; ++i)
         engine_.unmount(i);
+    manager_.hide();
     window_->hide();
 }
 
