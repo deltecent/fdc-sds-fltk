@@ -36,10 +36,11 @@ set(FLTK_USE_SYSTEM_LIBJPEG  OFF CACHE BOOL "" FORCE)
 set(FLTK_USE_SYSTEM_LIBPNG   OFF CACHE BOOL "" FORCE)
 set(FLTK_USE_SYSTEM_ZLIB     OFF CACHE BOOL "" FORCE)
 
+# A commit on FLTK's stable 1.4 branch. Release 1.4.5 does not compile with
+# Visual Studio 2026; go back to a release tag when 1.4.6 is out.
 FetchContent_Declare(fltk
   GIT_REPOSITORY https://github.com/fltk/fltk.git
-  GIT_TAG        release-1.4.5
-  GIT_SHALLOW    TRUE
+  GIT_TAG        8adb90f877153b4c932b21e764b0fcd9744bdb4a
 )
 FetchContent_MakeAvailable(fltk)
 
