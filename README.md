@@ -7,7 +7,7 @@ executable.
 
 Based on the original Windows FDC+ Serial Drive Server by M. Douglas (DeRamp).
 
-Version 1.1. Copyright © 2026 Deltec Enterprises LLC. MIT License.
+Version 2.0. Copyright © 2026 Deltec Enterprises LLC. MIT License.
 
 ## Installation
 
@@ -252,6 +252,66 @@ FDC+.
 Many disk images of original Altair software are linked from the
 [FDC+ page](https://deramp.com/fdc_plus.html) at deramp.com.
 
+### Managing files on a disk image
+
+**Disk Manager**, at the top of the window, copies files between your computer
+and CP/M disk images. Your computer's files are on the left and the disk image's
+files are on the right, grouped by CP/M user number.
+
+1. Click **Open DSK** and choose a disk image. It must not be loaded in a drive
+   if you want to change it.
+2. Click **Choose Folder** to pick the folder on your computer.
+3. Select files on either side (Ctrl-click or Shift-click for several; Cmd-click
+   on macOS), then click **Copy to DSK**, **Copy to PC**, or **Delete**.
+
+You can also drag files. Drag selected files from one side to the other, or drop
+files from Finder, File Explorer, or a Linux file manager onto the disk image's
+side. Click a file to select it before dragging it. Files cannot be dragged from
+the Disk Manager to other programs; drag them to the left side instead, which
+copies them to the folder shown there.
+
+After files are copied, the side they were copied to scrolls to them and selects
+them.
+
+Minidisk, eight inch, and 8Mb CP/M disks are supported. Altair DOS and Disk
+BASIC disks are not, and the Disk Manager refuses to open them.
+
+**A mounted image is read-only.** While an image is loaded in Disk 0 to Disk 3
+you can copy files from it, but not change it, because CP/M keeps information
+about the disk in memory. To change files on a disk the Altair is using:
+
+1. On the Altair, return to the `A>` prompt.
+2. Click **Unload** for that drive.
+3. Make your changes in the Disk Manager, then click **Close**.
+4. Click **Load** and choose the image again.
+5. On the Altair, press Ctrl-C at the `A>` prompt before doing anything else.
+   CP/M then reads the disk's directory again. Without this step, CP/M may
+   write over the files you added.
+
+This protects only against drives in the same copy of the server. Do not open an
+image that another program is using.
+
+Other details:
+
+- **Backups:** before an image is changed, it is copied to a file with `.bak`
+  added to its name, replacing any earlier backup. This is done for the first
+  change after you start the program, and again for the first change after the
+  image has been loaded in a drive. To go back, unload and close the image,
+  then rename the backup in place of it. Clear **Back up DSK first** to turn
+  backups off; the setting is remembered.
+- **User numbers:** choose a user in the drop-down to see only that user's
+  files and to copy files to that user. With **All users**, files go to user 0,
+  or to user 3 if they are in a folder named `USER3`, for example. You can also
+  select a `USER` folder to copy everything in it.
+- **Put files in USER folders** sorts files copied from the disk into folders
+  named `USER0` to `USER15`. It is off unless you turn it on.
+- **Trim ^Z from text files** removes the padding CP/M adds to the end of text
+  files. Files that are not plain text are never trimmed.
+- **File names** that do not fit CP/M are shortened and changed to upper case.
+  You are asked first if anything other than the case changes.
+- Line endings are not changed. CP/M text files need a carriage return and line
+  feed at the end of each line, as Windows text files have.
+
 ### Indicators
 
 | Indicator | Meaning |
@@ -269,9 +329,10 @@ All lights go out after 3 seconds with no activity.
 
 ### Saved settings
 
-The connection type, serial port, baud rate, TCP port, window position, and
-last-used folder are saved when the program exits and restored the next time
-it starts. Loaded disk images are not remembered.
+The connection type, serial port, baud rate, TCP port, window position,
+last-used folder, and the Disk Manager's folder and options are saved when the
+program exits and restored the next time it starts. Loaded disk images are not
+remembered.
 
 ### Additional notes
 
@@ -300,7 +361,7 @@ and linked statically).
 
 The executable is `build/fdcsds` (`build/Release/fdcsds.exe` with Visual Studio).
 
-To run the protocol tests (about 15 seconds):
+To run the tests (about 15 seconds):
 
     ctest --test-dir build -C Release --output-on-failure
 
@@ -325,6 +386,9 @@ publishes a release.
 | File | Purpose |
 |---|---|
 | `src/main.cpp` | FLTK user interface |
+| `src/disk_manager.*` | Disk Manager window |
+| `src/dropped_files.*` | Reads the file list from a drag and drop |
+| `src/cpm_image.*` | CP/M file access on Altair disk images |
 | `src/engine.*` | Protocol engine (runs on its own thread) |
 | `src/transport.h` | Transport interface |
 | `src/tcp_server.cpp` | TCP transport, on top of `net.h` |
@@ -333,6 +397,8 @@ publishes a release.
 | `src/serial_win32.cpp` | Serial transport for Windows |
 | `src/net_posix.cpp` / `net_win32.cpp` | Sockets |
 | `tests/engine_test.cpp` | Protocol engine tests |
+| `tests/cpm_image_test.cpp` | CP/M file access tests |
+| `tests/dropped_files_test.cpp` | Drag and drop tests |
 
 The sources contain no conditional compilation; `CMakeLists.txt` picks the
 platform files.

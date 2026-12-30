@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.20)
 
-project(fdcsds VERSION 1.1 LANGUAGES C CXX)
+project(fdcsds VERSION 2.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -53,6 +53,9 @@ add_executable(fdcsds WIN32
   src/main.cpp
   src/engine.cpp
   src/tcp_server.cpp
+  src/cpm_image.cpp
+  src/disk_manager.cpp
+  src/dropped_files.cpp
 )
 
 # Platform code lives in separate source files chosen here, so the sources
@@ -90,10 +93,17 @@ if(MINGW)
 endif()
 
 # ---------------------------------------------------------------------------
-# Tests: the protocol engine against a scripted transport
+# Tests: the protocol engine against a scripted transport, and CP/M file
+# access on generated disk images
 # ---------------------------------------------------------------------------
 
 enable_testing()
 add_executable(engine_test tests/engine_test.cpp src/engine.cpp)
 target_link_libraries(engine_test PRIVATE Threads::Threads)
 add_test(NAME engine COMMAND engine_test)
+
+add_executable(cpm_image_test tests/cpm_image_test.cpp src/cpm_image.cpp)
+add_test(NAME cpm_image COMMAND cpm_image_test)
+
+add_executable(dropped_files_test tests/dropped_files_test.cpp src/dropped_files.cpp)
+add_test(NAME dropped_files COMMAND dropped_files_test)
